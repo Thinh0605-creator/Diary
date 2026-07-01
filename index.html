@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nháp — Pinterest Journal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <style>
+      :root {
+        --bg-main: #f0f2f5;
+        --ink: #1a1814;
+      }
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: var(--bg-main);
+        color: var(--ink);
+      }
+      .font-lora {
+        font-family: "Lora", serif;
+      }
+      ::-webkit-scrollbar {
+        width: 4px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #e4e4e7;
+        border-radius: 4px;
+      }
+
+      /* ⛓️ HỆ THỐNG GÁY CÒNG PHẲNG CÂN BẰNG GIỮA KHE HỞ TRONG SUỐT */
+      .spine-axis {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        bottom: 0;
+        width: 40px;
+        margin-left: -20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-around;
+        align-items: center;
+        z-index: 40;
+      }
+      .ring-group-flat {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .flat-ring-bridge {
+        width: 49px;
+        height: 12px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .black-dot-left,
+      .black-dot-right {
+        width: 10px;
+        height: 10px;
+        background-color: #111827;
+        border-radius: 50%;
+        position: absolute;
+      }
+      .black-dot-left {
+        left: 0;
+      }
+      .black-dot-right {
+        right: 0;
+      }
+
+      .white-bar-capsule {
+        width: 42px;
+        height: 6px;
+        background-color: #ffffff;
+        border-radius: 9999px;
+        border: 1px solid #cbd5e1;
+        z-index: 45;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+
+      /* 💿 ANIMATION XOÁY ĐĨA NHẠC CHILL PINTEREST */
+      @keyframes vinyl-rotate {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      .vinyl-spinning {
+        animation: vinyl-rotate 4s linear infinite;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-[#eef1f6] flex items-center justify-center p-2 md:p-4 relative">
+
+    <!-- THÀNH PHẦN THẦN THÁNH PHÁT NHẠC ẨN -->
+    <audio id="global-journal-player" loop></audio>
+
+    <!-- CONTAINER TRẮNG NGOÀI CÙNG -->
+    <div class="w-full max-w-[1150px] bg-white rounded-[28px] shadow-2xl border border-zinc-200/50 flex flex-col h-[92vh] overflow-hidden">
+        
+      <!-- NAVBAR TRÊN ĐỈNH STYLE STRONGME -->
+      <header class="px-6 h-[54px] border-b border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white z-50">
+        <div class="flex items-center gap-3">
+          <div class="w-6 h-6 bg-stone-900 rounded-lg flex items-center justify-center text-white text-xs font-bold">M</div>
+          <span class="font-bold text-stone-800 text-sm tracking-tight">StrongMe</span>
+          <nav class="hidden md:flex items-center gap-4 ml-6 text-xs font-semibold text-stone-400">
+            <a href="#" class="text-stone-800">Home</a>
+            <a href="#">Pricing</a>
+            <a href="#">Blog</a>
+          </nav>
+        </div>
+        <div class="flex items-center gap-4 text-xs font-semibold text-stone-600">
+          <button class="flex items-center gap-1">🌐 English ▾</button>
+          <button>☀️</button>
+
+          <!-- 👤 DROPDOWN TÀI KHOẢN ĐỒNG BỘ ĐẸP ĐẼ -->
+          <div class="relative">
+            <button id="btn-user-menu" onclick="handleUserBtnClick()" class="flex items-center gap-1.5 bg-stone-100 px-3 py-1.5 rounded-full border border-stone-200 text-stone-800 hover:bg-stone-200 transition outline-none">
+              <span id="user-icon">👤</span>
+              <span id="user-display-name">Đăng nhập</span>
+            </button>
+            
+            <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-64 bg-white border border-zinc-200 rounded-2xl shadow-xl p-4 z-50 space-y-3.5">
+              <div class="flex items-center gap-3 border-b border-zinc-100 pb-3">
+                <div class="w-10 h-10 bg-stone-900 text-white font-bold rounded-xl flex items-center justify-center text-sm shadow-sm" id="user-avatar-badge">U</div>
+                <div class="text-left overflow-hidden">
+                  <h4 class="font-bold text-stone-800 text-xs truncate" id="dropdown-username">Username</h4>
+                  <p id="user-dropdown-email" class="text-[10px] text-stone-400 font-semibold truncate">name@example.com</p>
+                </div>
+              </div>
+              <button onclick="handleSignOut()" class="w-full text-left px-4 py-2 text-xs text-red-600 font-semibold hover:bg-red-50 transition flex items-center justify-center gap-1 bg-red-50 rounded-xl shadow-sm">
+                🚪 Đăng xuất tài khoản
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- KHU VỰC LÀM VIỆC CHÍNH -->
+      <div class="flex flex-1 overflow-hidden bg-[#f8fafc]">
+        <!-- THANH NGÀY THÁNG LỀ TRÁI -->
+        <aside class="w-[80px] border-r border-zinc-150 bg-white flex flex-col items-center py-4 overflow-y-auto flex-shrink-0 select-none z-10">
+          <button onclick="switchToNewEntryMode()" class="w-12 py-2 bg-stone-900 text-white rounded-xl text-[9px] font-bold uppercase tracking-wider shadow-sm hover:bg-stone-800 transition mb-4">Mới</button>
+          <div class="text-stone-300 text-[8px] font-bold uppercase tracking-wider mb-2">Nhật ký</div>
+          <div id="timeline-list" class="w-full flex flex-col items-center space-y-3">
+            <div class="text-[9px] text-stone-300 italic px-1 text-center">Đăng nhập...</div>
+          </div>
+        </aside>
+
+        <!-- PHẦN THÂN TRUNG TÂM CHỨA CUỐN SỔ BÌA DA PINTEREST -->
+        <div class="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center overflow-hidden">
+          <div class="w-full h-full bg-[#e2f7f9] rounded-[26px] border border-[#caeff2] p-3 md:p-4 shadow-xl flex relative overflow-hidden">
+            
+            <!-- ⛓️ TRỤC GÁY CÒNG PHẲNG GIỮA KHE HỞ -->
+            <div class="hidden md:flex spine-axis py-12 pointer-events-none">
+              <div class="ring-group-flat"><div class="flat-ring-bridge"><div class="black-dot-left"></div><div class="white-bar-capsule"></div><div class="black-dot-right"></div></div></div>
+              <div class="ring-group-flat"><div class="flat-ring-bridge"><div class="black-dot-left"></div><div class="white-bar-capsule"></div><div class="black-dot-right"></div></div></div>
+              <div class="ring-group-flat"><div class="flat-ring-bridge"><div class="black-dot-left"></div><div class="white-bar-capsule"></div><div class="black-dot-right"></div></div></div>
+            </div>
+
+            <!-- 📄 TRANG GIẤY BÊN TRÁI -->
+            <div class="w-full md:w-1/2 bg-white rounded-xl p-5 mr-1 flex flex-col justify-between items-center overflow-y-auto relative shadow-[-5px_5px_15px_rgba(0,0,0,0.015)]">
+              <div class="w-full flex justify-between items-start">
+                <div class="flex items-center gap-2 relative">
+                  <div class="relative inline-block text-left">
+                    <button id="btn-weather-select" onclick="toggleWeatherDropdown()" class="text-xl p-1 hover:bg-stone-100 rounded-lg transition outline-none">☀️</button>
+                    <div id="weather-dropdown" class="hidden absolute left-0 mt-1 w-45 bg-white border border-zinc-200 rounded-xl shadow-lg p-1.5 z-50 flex justify-between gap-1">
+                      <button onclick="changeWeather('☀️')" class="hover:bg-stone-100 p-1 rounded text-lg">☀️</button>
+                      <button onclick="changeWeather('🌧️')" class="hover:bg-stone-100 p-1 rounded text-lg">🌧️</button>
+                      <button onclick="changeWeather('☁️')" class="hover:bg-stone-100 p-1 rounded text-lg">☁️</button>
+                      <button onclick="changeWeather('🌌')" class="hover:bg-stone-100 p-1 rounded text-lg">🌌</button>
+                      <button onclick="changeWeather('🍃')" class="hover:bg-stone-100 p-1 rounded text-lg">🍃</button>
+                    </div>
+                  </div>
+                  <div class="text-left">
+                    <h3 id="display-day-name" class="font-bold text-xs text-stone-800">---</h3>
+                    <p id="display-date-string" class="text-[10px] text-stone-400 font-semibold">---</p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-delete-entry" onclick="deleteJournalEntry()" class="hidden p-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg border border-red-200 text-[9px] font-bold uppercase tracking-wider transition shadow-sm">Xóa Bài</button>
+                  <button onclick="clearCurrentFields()" class="p-1 bg-stone-50 rounded-lg border border-zinc-200 text-[9px] font-bold text-stone-400 hover:bg-stone-100 uppercase tracking-wider transition">Xóa form</button>
+                </div>
+              </div>
+
+              <!-- KHUNG ẢNH POLAROID TRUNG TÂM -->
+              <div class="my-3 text-center max-w-[185px]">
+                <div class="bg-white p-3 pb-4 rounded-md shadow-md border border-zinc-100 transition hover:shadow-lg">
+                  <div id="polaroid-photo-zone" class="w-[160px] h-[160px] bg-stone-50 border border-zinc-150 rounded overflow-hidden flex items-center justify-center relative cursor-pointer" onclick="handlePhotoAreaClick()">
+                    <input type="file" id="journal-photo-input" accept="image/*" class="hidden" onchange="previewJournalImage(this)" />
+                    <img id="journal-img-preview" src="" class="w-full h-full object-cover hidden" alt="Kỷ niệm" />
+                    <div id="journal-img-instruction" class="text-center p-2">
+                      <span class="text-xl text-stone-300">📸</span>
+                      <p class="text-[9px] text-stone-400 font-semibold mt-1">Bấm chọn ảnh kỷ niệm...</p>
+                    </div>
+                  </div>
+                  <div class="mt-3 px-1">
+                    <input type="text" id="journal-img-title" class="w-full bg-transparent font-lora text-[11px] text-stone-500 italic text-center outline-none border-b border-transparent hover:border-zinc-200 focus:border-stone-400 pb-0.5 transition placeholder-stone-300" value="Khoảnh khắc xanh ngát" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- LỊCH TUẦN ĐỘNG ĐỒNG BỘ 100% + STREAK BÁO CÁO -->
+              <div class="w-full space-y-3 text-center border-t border-stone-100 pt-3">
+                <div id="weekly-calendar-row" class="flex justify-center gap-3 text-[9px] font-bold text-stone-400 uppercase select-none">
+                  <!-- Lịch tuần tự động render đổ vào đây -->
+                </div>
+
+                <div class="text-center space-y-1">
+                  <div id="streak-counter-display" class="text-[11px] font-bold text-stone-800">0 Day Streak</div>
+                  <p id="quote-display-box" class="text-[9px] text-stone-400 font-medium italic font-lora max-w-[210px] mx-auto leading-relaxed">Loading quote...</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 📄 TRANG GIẤY BÊN PHẢI -->
+            <div class="hidden md:flex w-1/2 bg-white rounded-xl p-5 ml-1 flex flex-col justify-between overflow-y-auto relative shadow-[5px_5px_15px_rgba(0,0,0,0.015)]">
+              <div class="space-y-4 flex-1 flex flex-col pl-4">
+                <div class="bg-white rounded-xl border border-zinc-150 p-4 shadow-md space-y-1.5 flex-shrink-0">
+                  <div class="flex justify-between items-center text-[9px] font-bold text-stone-400">
+                    <!-- 💿 ICON ĐĨA THAN XOAY XOAY PHÁT NHẠC STYLE PINTEREST -->
+                    <span class="flex items-center gap-2 cursor-pointer select-none" onclick="toggleJournalMusic()" title="Bấm để tắt/mở soundtrack nhen">
+                      <span id="vinyl-record-icon" class="w-4 h-4 bg-stone-800 rounded-full flex items-center justify-center text-[8px] text-white border border-stone-600 shadow-sm transition">💿</span>
+                      <span class="hover:text-stone-800 transition">🎧 Savor the Moment</span>
+                    </span>
+                    <span id="journal-time"></span>
+                  </div>
+                  <input type="text" id="journal-heading" class="w-full bg-transparent text-xs font-bold text-stone-800 outline-none placeholder-stone-300" placeholder="Write something..." />
+                </div>
+
+                <div class="flex-1 flex flex-col pt-1">
+                  <textarea id="journal-content" class="w-full flex-1 bg-transparent font-medium text-stone-600 text-xs md:text-sm leading-relaxed outline-none resize-none placeholder-stone-300" placeholder="Nghĩ gì viết nấy, đừng tự áp lực bản thân nhé.✨"></textarea>
+                </div>
+              </div>
+
+              <div class="border-t border-zinc-100 pt-3 mt-2 flex items-center justify-between flex-shrink-0 pl-4">
+                <div class="flex items-center gap-1 text-[9px] font-medium text-stone-400">
+                  <span>📍</span>
+                  <input type="text" id="journal-location" class="bg-transparent outline-none w-32 placeholder-stone-300 text-[10px]" placeholder="Where are you right now..." />
+                </div>
+                <button id="btn-save-journal" onclick="saveJournalEntry()" class="bg-stone-900 hover:bg-stone-800 text-white font-bold text-[10px] px-3 py-1.5 rounded-lg shadow-sm transition">💾 Ghi lại nhật ký</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🔑 MODAL ĐĂNG NHẬP / ĐĂNG KÝ 2-TRONG-1 -->
+    <div id="auth-modal" class="hidden fixed inset-0 bg-stone-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-sm w-full p-6 border border-zinc-200 shadow-xl space-y-4">
+        <div class="flex justify-between items-center border-b pb-2">
+          <h3 id="auth-title" class="font-lora font-bold text-base text-stone-800">Đăng Nhập Cuốn Sổ</h3>
+          <button onclick="toggleAuthModal()" class="text-stone-400 hover:text-stone-600 text-sm">✕</button>
+        </div>
+        <div class="space-y-3">
+          <div id="auth-username-wrapper" class="hidden">
+            <label class="block text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1">Username (Biệt danh)</label>
+            <input type="text" id="auth-username" class="w-full border border-zinc-200 rounded-xl p-2.5 text-xs bg-stone-50 outline-none focus:border-stone-800 font-medium" placeholder="Ví dụ: Thinh0605" />
+          </div>
+          <div id="auth-email-wrapper" class="hidden">
+            <label class="block text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1">Địa chỉ Email</label>
+            <input type="email" id="auth-email" class="w-full border border-zinc-200 rounded-xl p-2.5 text-xs bg-stone-50 outline-none focus:border-stone-800 font-medium" placeholder="name@example.com" />
+          </div>
+          <div id="auth-login-identity-wrapper">
+            <label class="block text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1">Tài khoản</label>
+            <input type="text" id="auth-login-identity" class="w-full border border-zinc-200 rounded-xl p-2.5 text-xs bg-stone-50 outline-none focus:border-stone-800 font-medium" placeholder="Nhập biệt danh hoặc email của cậu..." />
+          </div>
+          
+          <div>
+            <label class="block text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1">Mật khẩu</label>
+            <input type="password" id="auth-password" class="w-full border border-zinc-200 rounded-xl p-2.5 text-xs bg-stone-50 outline-none focus:border-stone-800" placeholder="••••••••" />
+          </div>
+          <div class="pt-1">
+            <button id="btn-auth-submit" onclick="handleAuthSubmit()" class="w-full bg-stone-900 text-white font-semibold p-2.5 rounded-xl text-xs transition hover:bg-stone-800 shadow-sm">Đăng Nhập</button>
+            <button id="btn-auth-switch" onclick="switchAuthMode()" class="w-full text-center text-[11px] text-amber-700 font-semibold mt-3 hover:underline">Chưa có tài khoản? Đăng ký ngay</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const firebaseConfig = {
+        apiKey: "AIzaSyArxUa4X2Y5HQO_pE94W8Ym_NRr2cEsUEs",
+        authDomain: "web-read-story.firebaseapp.com",
+        databaseURL: "https://web-read-story-default-rtdb.firebaseio.com/",
+        projectId: "web-read-story",
+        storageBucket: "web-read-story.firebasestorage.app",
+        messagingSenderId: "627619633534",
+        appId: "1:627619633534:web:428659f610e2eb7c45bb2f",
+      };
+      firebase.initializeApp(firebaseConfig);
+      const database = firebase.database();
+      const auth = firebase.auth();
+
+      let base64ImageString = "";
+      let globalJournalCache = null;
+      let selectedEntryId = null;
+      let isSignUpMode = false;
+      let currentUser = null;
+      let currentWetherEmoji = "☀️";
+      let currentDayQuoteText = "";
+      
+      // 👑 KHU VỰC QUẢN LÝ ĐĨA NHẠC VÀ ĐOẠN ÂM THANH NGÀY
+      let isMusicPlaying = false;
+      let currentDayMusicUrl = "";
+
+      // Kho 12 bài hát/âm thanh chill đỉnh cao không bản quyền dành riêng cho Thịnh
+      const journalMusicCollection = [
+        "https://assets.mixkit.co/music/preview/mixkit-lo-fi-dreams-1412.mp3", // Lofi Dreams
+        "https://assets.mixkit.co/music/preview/mixkit-serene-view-1406.mp3",  // Serene View
+        "https://assets.mixkit.co/music/preview/mixkit-sleepy-cat-1398.mp3",   // Sleepy Cat
+        "https://assets.mixkit.co/music/preview/mixkit-valley-sunset-1407.mp3", // Valley Sunset
+        "https://assets.mixkit.co/music/preview/mixkit-dreaming-big-31.mp3",    // Dreaming Big
+        "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",        // Ambient Synth 1
+        "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",        // Ambient Synth 2
+        "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",        // Relaxing Flow
+        "https://assets.mixkit.co/music/preview/mixkit-beautiful-dream-1396.mp3",// Beautiful Dream
+        "https://assets.mixkit.co/music/preview/mixkit-warm-lights-1401.mp3",   // Warm Lights
+        "https://assets.mixkit.co/music/preview/mixkit-winter-breeze-1402.mp3", // Winter Breeze
+        "https://assets.mixkit.co/music/preview/mixkit-forest-ambience-1399.mp3"// Forest Lofi
+      ];
+
+      const journalQuotesCollection = [
+        "“What is meant for you will reach you.” — Điều dành cho bạn chắc chắn sẽ đến.",
+        "“Breathe. You're doing better than you think.” — Hít thở sâu nào, bạn đang làm tốt hơn mình nghĩ đấy.",
+        "“Growth is silent.” — Sự trưởng thành luôn diễn ra trong âm thầm.",
+        "“Collect moments, not things.” — Hãy thu thập những khoảnh khắc, đừng góp nhặt vật chất.",
+        "“Be gentle with your heart.” — Hãy dịu dàng với trái tim của chính mình nhen.",
+        "“Even the stars need darkness to shine.” — Ngay cả những ngôi sao cũng cần bóng tối để tỏa sáng.",
+        "“Protect your peace.” — Hãy bảo vệ sự bình yên bên trong tâm hồn bạn.",
+        "“This too shall pass.” — Rồi mọi chuyện cũng sẽ qua thôi.",
+        "“Slow days are necessary.” — Những ngày sống chậm lại là điều vô cùng cần thiết.",
+        "...Enjoy the little things... — Hãy tận hưởng những điều nhỏ bé xung quanh.",
+        "“Your timeline is uniquely yours.” — Tuyến thời gian của bạn là độc nhất vũ trụ.",
+        "“It's okay to start over.” — Bắt đầu lại từ đầu chẳng có gì là muộn cả.",
+        "“Listen to the sound of flowers blooming.” — Lắng nghe âm thanh của những đóa hoa đang nở.",
+        "“Make today a beautiful memory.” — Biến ngày hôm nay thành một kỷ niệm thật đẹp.",
+        "...Stay soft in a cruel world... — Giữ lấy sự mềm mại giữa thế giới khắc nghiệt này.",
+        "“You are enough.” — Bạn chính là phiên bản trọn vẹn nhất rồi.",
+        "“Every cloud has a silver lining.” — Sau cơn mưa trời lại sáng.",
+        "“Live gently, love deeply.” — Sống thật dịu dàng và yêu thật sâu sắc.",
+        "“Light follows darkness.” — Ánh sáng luôn theo sau bóng đêm.",
+        "“Peace over perfection.” — Bình yên quan trọng hơn sự hoàn hảo.",
+      ];
+
+      // 👑 THUẬT TOÁN HÀM BĂM LƯỢNG GIÁC CHO CẢ QUOTE VÀ MUSIC
+      function generateFixedMediaForDate(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = dateObj.getMonth();
+        const d = dateObj.getDate();
+        const scrambledSeed = (y * 31 + m * 7 + d) * 987654321;
+        const pseudoRandomFraction = Math.abs(Math.sin(scrambledSeed));
+        
+        // 1. Đồng bộ bốc Quote
+        const quoteIndex = Math.floor(pseudoRandomFraction * journalQuotesCollection.length);
+        currentDayQuoteText = journalQuotesCollection[quoteIndex];
+        document.getElementById("quote-display-box").innerText = currentDayQuoteText;
+
+        // 2. Đồng bộ bốc nhạc theo ngày từ kho 12 bài
+        const musicIndex = Math.floor(pseudoRandomFraction * journalMusicCollection.length);
+        currentDayMusicUrl = journalMusicCollection[musicIndex];
+
+        // Gán link nhạc vào trình phát âm thanh ẩn
+        const player = document.getElementById("global-journal-player");
+        player.src = currentDayMusicUrl;
+        if (isMusicPlaying) {
+          player.play().catch(() => { isMusicPlaying = false; updateVinylUI(); });
+        }
+      }
+
+      // HÀM BẤM BẬT/TẮT ĐĨA NHẠC
+      function toggleJournalMusic() {
+        const player = document.getElementById("global-journal-player");
+        if (!player.src) return;
+        
+        if (isMusicPlaying) {
+          player.pause();
+          isMusicPlaying = false;
+        } else {
+          player.play().then(() => { isMusicPlaying = true; }).catch(err => console.log("Cần click tương tác trước"));
+          isMusicPlaying = true;
+        }
+        updateVinylUI();
+      }
+
+      function updateVinylUI() {
+        const vinyl = document.getElementById("vinyl-record-icon");
+        if (isMusicPlaying) {
+          vinyl.classList.add("vinyl-spinning");
+          vinyl.style.borderColor = "#38bdf8"; // Đổi màu viền đĩa sang xanh lơ khi phát
+        } else {
+          vinyl.classList.remove("vinyl-spinning");
+          vinyl.style.borderColor = "#4b5563";
+        }
+      }
+
+      auth.onAuthStateChanged((user) => {
+        currentUser = user;
+        const displayNameSpan = document.getElementById("user-display-name");
+        const userIcon = document.getElementById("user-icon");
+        const timeline = document.getElementById("timeline-list");
+
+        if (user) {
+          database
+            .ref(`users_profile/${user.uid}/username`)
+            .once("value")
+            .then((snapshot) => {
+              const uName = snapshot.val() || user.email.split("@")[0];
+              displayNameSpan.innerText = uName;
+              document.getElementById("dropdown-username").innerText = uName;
+              document.getElementById("user-dropdown-email").innerText = user.email;
+              document.getElementById("user-avatar-badge").innerText = uName.substring(0, 1).toUpperCase();
+            });
+          userIcon.innerText = "💪";
+          loadAllJournalEntries();
+          syncAndFetchUserStreak(); 
+        } else {
+          displayNameSpan.innerText = "Đăng nhập";
+          userIcon.innerText = "👤";
+          timeline.innerHTML = '<div class="text-[9px] text-stone-300 italic px-1 text-center">Đăng nhập...</div>';
+          clearCurrentFields();
+          resetToCurrentDate();
+          document.getElementById("user-dropdown").classList.add("hidden");
+          renderStaticCalendar();
+        }
+      });
+
+      function generateWeeklyCalendar(writtenDaysMap = {}) {
+        const now = new Date();
+        const currentDayOfWeek = now.getDay();
+        const mondayOffset = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
+        const mondayDate = new Date(now);
+        mondayDate.setDate(now.getDate() + mondayOffset);
+
+        const daysLabels = ["M", "T", "W", "T", "F", "S", "S"];
+        const calendarRow = document.getElementById("weekly-calendar-row");
+        calendarRow.innerHTML = "";
+
+        const pastelColors = ["bg-emerald-400", "bg-amber-400", "bg-pink-400", "bg-purple-400", "bg-orange-400", "bg-teal-400"];
+
+        for (let i = 0; i < 7; i++) {
+          const targetDate = new Date(mondayDate);
+          targetDate.setDate(mondayDate.getDate() + i);
+          const dateNumStr = String(targetDate.getDate());
+          const isToday = targetDate.toDateString() === now.toDateString();
+
+          const monthsShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+          const dateKey = `${monthsShort[targetDate.getMonth()]}-${dateNumStr}`;
+          let itemClass = "text-stone-400";
+          let wrapperStyle = "w-4 h-4 flex items-center justify-center rounded-full text-[9px]";
+
+          if (isToday) {
+            itemClass = "bg-sky-500 text-white font-bold";
+          } else if (writtenDaysMap[dateKey]) {
+            const colorIndex = targetDate.getDate() % pastelColors.length;
+            itemClass = `${pastelColors[colorIndex]} text-white font-bold`;
+          }
+
+          calendarRow.innerHTML += `
+                  <div class="flex flex-col items-center gap-1">
+                     <span class="text-[8px] text-stone-300">${daysLabels[i]}</span>
+                     <span class="${wrapperStyle} ${itemClass}">${dateNumStr}</span>
+                  </div>
+              `;
+        }
+      }
+
+      function renderStaticCalendar() { generateWeeklyCalendar({}); }
+
+      function syncAndFetchUserStreak() {
+        if (!currentUser) return;
+        database.ref(`user_journals/${currentUser.uid}`).once("value", (snapshot) => {
+            const data = snapshot.val();
+            const writtenDaysMap = {};
+            if (data) {
+              Object.keys(data).forEach((id) => {
+                if (data[id].timestamp) {
+                  const dObj = new Date(data[id].timestamp);
+                  const monthsShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+                  writtenDaysMap[`${monthsShort[dObj.getMonth()]}-${dObj.getDate()}`] = true;
+                }
+              });
+            }
+            generateWeeklyCalendar(writtenDaysMap);
+          });
+
+        database.ref(`users_profile/${currentUser.uid}`).on("value", (snapshot) => {
+            const profile = snapshot.val() || {};
+            let maxStreak = profile.max_streak || 0;
+            let lastWrittenDateStr = profile.last_written_date || "";
+            const streakDisplay = document.getElementById("streak-counter-display");
+
+            if (lastWrittenDateStr !== "") {
+              const today = new Date(); today.setHours(0, 0, 0, 0);
+              const lastDate = new Date(lastWrittenDateStr); lastDate.setHours(0, 0, 0, 0);
+              const diffTime = Math.abs(today - lastDate);
+              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+              if (diffDays > 1) {
+                maxStreak = 0;
+                database.ref(`users_profile/${currentUser.uid}`).update({ max_streak: 0 });
+              }
+            }
+            streakDisplay.innerText = `${maxStreak} Day Streak`;
+          });
+      }
+
+      function toggleWeatherDropdown() { document.getElementById("weather-dropdown").classList.toggle("hidden"); }
+      function changeWeather(emoji) {
+        currentWetherEmoji = emoji;
+        document.getElementById("btn-weather-select").innerText = emoji;
+        document.getElementById("weather-dropdown").classList.add("hidden");
+      }
+      function handleUserBtnClick() { if (currentUser) { document.getElementById("user-dropdown").classList.toggle("hidden"); } else { toggleAuthModal(); } }
+      function toggleAuthModal() { document.getElementById("auth-modal").classList.toggle("hidden"); }
+      
+      function switchAuthMode() {
+        isSignUpMode = !isSignUpMode;
+        document.getElementById("auth-title").innerText = isSignUpMode ? "Đăng Ký Cuốn Sổ" : "Đăng Nhập Cuốn Sổ";
+        document.getElementById("btn-auth-submit").innerText = isSignUpMode ? "Đăng Ký" : "Đăng Nhập";
+        document.getElementById("btn-auth-switch").innerText = isSignUpMode ? "Chưa có tài khoản? Đăng nhập" : "Chưa có tài khoản? Đăng ký ngay";
+        
+        document.getElementById("auth-username-wrapper").style.display = isSignUpMode ? "block" : "none";
+        document.getElementById("auth-email-wrapper").style.display = isSignUpMode ? "block" : "none";
+        document.getElementById("auth-login-identity-wrapper").style.display = isSignUpMode ? "none" : "block";
+      }
+
+      function handleAuthSubmit() {
+        const password = document.getElementById("auth-password").value;
+
+        if (isSignUpMode) {
+          const email = document.getElementById("auth-email").value.trim();
+          const username = document.getElementById("auth-username").value.trim();
+          if (!email || !password || !username) { alert("Cậu điền đầy đủ thông tin nhé!"); return; }
+
+          document.getElementById("btn-auth-submit").innerText = "Đang xử lý...";
+          auth.createUserWithEmailAndPassword(email, password)
+            .then((credential) => {
+              database.ref(`users_profile/${credential.user.uid}`).set({ username: username, email: email, max_streak: 0, last_written_date: "" })
+                .then(() => { alert("Đăng ký thành công! 🎉"); toggleAuthModal(); });
+            })
+            .catch((err) => { alert(err.message); document.getElementById("btn-auth-submit").innerText = "Đăng Ký"; });
+        } else {
+          const identity = document.getElementById("auth-login-identity").value.trim();
+          if (!identity || !password) { alert("Cậu nhập tài khoản và mật khẩu nhé!"); return; }
+          document.getElementById("btn-auth-submit").innerText = "Đang xử lý...";
+
+          if (identity.includes("@")) {
+            executeLogin(identity, password);
+          } else {
+            database.ref("users_profile").once("value").then((snapshot) => {
+                const profiles = snapshot.val();
+                let foundEmail = null;
+                if (profiles) {
+                    for (let uid in profiles) {
+                        if (profiles[uid].username && profiles[uid].username.toLowerCase() === identity.toLowerCase()) {
+                            foundEmail = profiles[uid].email;
+                            break;
+                        }
+                    }
+                }
+                if (foundEmail) {
+                    executeLogin(foundEmail, password);
+                } else {
+                    alert("Không tìm thấy biệt danh này của cậu rồi! 🥺");
+                    document.getElementById("btn-auth-submit").innerText = "Đăng Nhập";
+                }
+            });
+          }
+        }
+      }
+
+      function executeLogin(email, password) {
+          auth.signInWithEmailAndPassword(email, password)
+            .then(() => { alert("Mở sổ thành công! ✨"); toggleAuthModal(); })
+            .catch((err) => { alert("Mật khẩu chưa chính xác rồi cậu ơi!"); document.getElementById("btn-auth-submit").innerText = "Đăng Nhập"; });
+      }
+
+      function handleSignOut() { auth.signOut().then(() => { document.getElementById("user-dropdown").classList.add("hidden"); }); }
+      function handlePhotoAreaClick() {
+        if (!currentUser) { alert("Đăng nhập tài khoản để chèn hình ảnh nhé! ✨"); toggleAuthModal(); return; }
+        document.getElementById("journal-photo-input").click();
+      }
+
+      function loadAllJournalEntries() {
+        if (!currentUser) return;
+        database.ref(`user_journals/${currentUser.uid}`).on("value", (snapshot) => {
+            const data = snapshot.val();
+            globalJournalCache = data;
+            const timeline = document.getElementById("timeline-list");
+            timeline.innerHTML = "";
+            if (!data) { timeline.innerHTML = '<div class="text-[9px] text-stone-300 italic px-1 text-center">Sổ trống...</div>'; return; }
+            const sortedIds = Object.keys(data).sort((a, b) => data[b].timestamp - data[a].timestamp);
+            sortedIds.forEach((id) => {
+              const entry = data[id];
+              const day = entry.day_num || "27";
+              const monthStr = entry.month_name || "Jul";
+              const isActive = selectedEntryId === id;
+              timeline.innerHTML += `
+                        <div onclick="viewSelectedEntry('${id}')" class="cursor-pointer bg-white border rounded-xl p-1 w-11 shadow-sm flex flex-col items-center transition ${isActive ? "border-stone-900 bg-stone-50 font-bold" : "border-zinc-200 text-stone-400"}">
+                            <span class="text-[7px] font-bold uppercase">${entry.weekday || "Day"}</span>
+                            <span class="font-lora text-sm leading-none my-0.5">${day}</span>
+                            <span class="text-[7px] font-semibold">${monthStr}</span>
+                        </div>
+                    `;
+            });
+          });
+      }
+
+      // ĐỌC BÀI VIẾT CŨ TỪ TIMELINE
+      function viewSelectedEntry(id) {
+        if (!globalJournalCache || !globalJournalCache[id]) return;
+        selectedEntryId = id;
+        const entry = globalJournalCache[id];
+        
+        document.getElementById("journal-heading").value = entry.title || "";
+        document.getElementById("journal-heading").readOnly = true;
+
+        const contentInput = document.getElementById("journal-content");
+        contentInput.value = entry.content || "";
+        contentInput.readOnly = true;
+
+        const locationInput = document.getElementById("journal-location");
+        locationInput.value = entry.location || "";
+        locationInput.readOnly = true;
+
+        const imgTitleInput = document.getElementById("journal-img-title");
+        imgTitleInput.value = entry.img_name || "Khoảnh khắc xanh ngát";
+        imgTitleInput.disabled = true; 
+
+        document.getElementById("journal-time").innerText = entry.time_str || "10:00 PM";
+        document.getElementById("display-day-name").innerText = entry.full_weekday || "Tuesday";
+        document.getElementById("display-date-string").innerText = entry.date_string || "Jul 29, 2025";
+        
+        currentWetherEmoji = entry.weather || "☀️";
+        document.getElementById("btn-weather-select").innerText = currentWetherEmoji;
+        
+        document.getElementById("btn-weather-select").classList.add("pointer-events-none");
+        document.getElementById("polaroid-photo-zone").classList.add("pointer-events-none");
+
+        document.getElementById("btn-save-journal").classList.add("hidden");
+        document.getElementById("btn-delete-entry").classList.remove("hidden");
+
+        currentDayQuoteText = entry.day_quote || "Mỗi ngày là một khởi đầu mới.";
+        document.getElementById("quote-display-box").innerText = currentDayQuoteText;
+
+        // 👑 BỐC ĐÚNG BÀI NHẠC QUÁ KHỨ CỦA NGÀY NÀY ĐỂ PHÁT
+        currentDayMusicUrl = entry.day_music || journalMusicCollection[0];
+        const player = document.getElementById("global-journal-player");
+        player.src = currentDayMusicUrl;
+        if (isMusicPlaying) {
+          player.play().catch(() => { isMusicPlaying = false; updateVinylUI(); });
+        }
+
+        const img = document.getElementById("journal-img-preview");
+        if (entry.cover_image) {
+          base64ImageString = entry.cover_image;
+          img.src = entry.cover_image;
+          img.classList.remove("hidden");
+          document.getElementById("journal-img-instruction").classList.add("hidden");
+        } else {
+          base64ImageString = "";
+          img.classList.add("hidden");
+          document.getElementById("journal-img-instruction").classList.remove("hidden");
+        }
+        loadAllJournalEntries();
+      }
+
+      function switchToNewEntryMode() {
+        if (!currentUser) { alert("Đăng nhập tài khoản trước nhé!"); toggleAuthModal(); return; }
+        selectedEntryId = null;
+        clearCurrentFields();
+        resetToCurrentDate();
+        loadAllJournalEntries();
+      }
+
+      function resetToCurrentDate() {
+        const now = new Date();
+        const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        document.getElementById("display-day-name").innerText = daysOfWeek[now.getDay()];
+        document.getElementById("display-date-string").innerText = `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+        selectedEntryId = null;
+        updateJournalClock();
+        
+        // 👑 ĐỒNG BỘ SINH MEDIA CỐ ĐỊNH THEO NGÀY HIỆN TẠI
+        generateFixedMediaForDate(now);
+
+        document.getElementById("journal-heading").readOnly = false;
+        document.getElementById("journal-content").readOnly = false;
+        document.getElementById("journal-location").readOnly = false;
+        document.getElementById("journal-img-title").disabled = false;
+        
+        document.getElementById("btn-weather-select").classList.remove("pointer-events-none");
+        document.getElementById("polaroid-photo-zone").classList.remove("pointer-events-none");
+        
+        document.getElementById("btn-save-journal").classList.remove("hidden");
+      }
+
+      function updateJournalClock() {
+        if (selectedEntryId !== null) return;
+        const now = new Date();
+        let hours = now.getHours();
+        let minutes = now.getMinutes();
+        const ampm = hours >= 12 ? "PM" : "AM";
+        hours = hours % 12;
+        hours = hours ? hours : 12;
+        minutes = minutes < 10 ? "0" + minutes : minutes;
+        document.getElementById("journal-time").innerText = hours + ":" + minutes + " " + ampm;
+      }
+      setInterval(updateJournalClock, 1000);
+
+      function previewJournalImage(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          base64ImageString = e.target.result;
+          const img = document.getElementById("journal-img-preview");
+          img.src = base64ImageString;
+          img.classList.remove("hidden");
+          document.getElementById("journal-img-instruction").classList.add("hidden");
+          document.getElementById("journal-img-title").value = file.name;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function clearCurrentFields() {
+        document.getElementById("journal-heading").value = "";
+        document.getElementById("journal-content").value = "";
+        document.getElementById("journal-location").value = "";
+        document.getElementById("journal-photo-input").value = "";
+        document.getElementById("journal-img-preview").classList.add("hidden");
+        document.getElementById("journal-img-instruction").classList.remove("hidden");
+        document.getElementById("journal-img-title").value = "Khoảnh khắc xanh ngát";
+        base64ImageString = "";
+        currentWetherEmoji = "☀️";
+        document.getElementById("btn-weather-select").innerText = "☀️";
+        document.getElementById("btn-delete-entry").classList.add("hidden");
+        
+        document.getElementById("journal-heading").readOnly = false;
+        document.getElementById("journal-content").readOnly = false;
+        document.getElementById("journal-location").readOnly = false;
+        document.getElementById("journal-img-title").disabled = false;
+        document.getElementById("btn-weather-select").classList.remove("pointer-events-none");
+        document.getElementById("polaroid-photo-zone").classList.remove("pointer-events-none");
+        document.getElementById("btn-save-journal").classList.remove("hidden");
+      }
+
+      function deleteJournalEntry() {
+        if (!currentUser || !selectedEntryId) return;
+        if (confirm("Cậu có chắc chắn muốn xóa vĩnh viễn trang nhật ký này không Thịnh ơi? 🥺")) {
+          database.ref(`user_journals/${currentUser.uid}/${selectedEntryId}`).remove()
+            .then(() => {
+              alert("🎉 Đã xóa trang nhật ký thành công!");
+              switchToNewEntryMode();
+              syncAndFetchUserStreak(); 
+            })
+            .catch((err) => alert("Lỗi xóa: " + err.message));
+        }
+      }
+
+      function saveJournalEntry() {
+        if (!currentUser) { alert("Vui lòng đăng nhập tài khoản! ✨"); toggleAuthModal(); return; }
+        const heading = document.getElementById("journal-heading").value.trim();
+        const content = document.getElementById("journal-content").value.trim();
+        const location = document.getElementById("journal-location").value.trim();
+        const timeStr = document.getElementById("journal-time").innerText;
+        const imgName = document.getElementById("journal-img-title").value.trim();
+
+        if (!content) { alert("Cậu nhập nội dung nhật ký trước nhen! 📝"); return; }
+
+        const now = new Date();
+        const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const targetId = selectedEntryId || "diary_" + now.getTime();
+
+        const entryData = {
+          title: heading || "Không tiêu đề",
+          content: content,
+          location: location || "Không gian yên tĩnh",
+          cover_image: base64ImageString,
+          img_name: imgName || "Khoảnh khắc xanh ngát",
+          time_str: timeStr,
+          weather: currentWetherEmoji,
+          day_quote: currentDayQuoteText,
+          day_music: currentDayMusicUrl // 👑 ĐÓNG GÓI LƯU LUÔN BÀI NHẠC CỦA HÔM ĐÓ LÊN CLOUD
+        };
+
+        if (!selectedEntryId) {
+          entryData.timestamp = now.getTime();
+          entryData.day_num = String(now.getDate());
+          entryData.month_name = months[now.getMonth()];
+          entryData.weekday = daysOfWeek[now.getDay()].substring(0, 3);
+          entryData.full_weekday = daysOfWeek[now.getDay()];
+          entryData.date_string = `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+        } else {
+          entryData.timestamp = globalJournalCache[selectedEntryId].timestamp;
+          entryData.day_num = globalJournalCache[selectedEntryId].day_num;
+          entryData.month_name = globalJournalCache[selectedEntryId].month_name;
+          entryData.weekday = globalJournalCache[selectedEntryId].weekday;
+          entryData.full_weekday = daysOfWeek[now.getDay()];
+          entryData.date_string = globalJournalCache[selectedEntryId].date_string;
+        }
+
+        database
+          .ref(`user_journals/${currentUser.uid}/${targetId}`)
+          .set(entryData)
+          .then(() => {
+            database
+              .ref(`users_profile/${currentUser.uid}`)
+              .once("value")
+              .then((snapshot) => {
+                const profile = snapshot.val() || {};
+                let currentMax = profile.max_streak || 0;
+                let lastDateStr = profile.last_written_date || "";
+                const todayStr = new Date().toDateString();
+
+                if (lastDateStr !== todayStr) {
+                  if (lastDateStr === "") {
+                    currentMax = 1;
+                  } else {
+                    const today = new Date(); today.setHours(0, 0, 0, 0);
+                    const lastDate = new Date(lastWritingDateStr); lastDate.setHours(0, 0, 0, 0);
+                    const gap = Math.ceil(Math.abs(today - lastDate) / (1000 * 60 * 60 * 24));
+
+                    if (gap === 1) { currentMax++; } 
+                    else if (gap > 1) { currentMax = 1; }
+                  }
+                  database.ref(`users_profile/${currentUser.uid}`).update({
+                    max_streak: currentMax,
+                    last_written_date: todayStr,
+                  });
+                }
+              });
+
+            alert("🎉 Đã lưu trữ nhật ký an toàn đét!");
+            if (!selectedEntryId) { clearCurrentFields(); resetToCurrentDate(); }
+            syncAndFetchUserStreak();
+          })
+          .catch((err) => alert("Lỗi: " + err.message));
+      }
+
+      document
+        .getElementById("journal-content")
+        .addEventListener("keydown", (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            e.preventDefault();
+            saveJournalEntry();
+          }
+        });
+
+      resetToCurrentDate();
+    </script>
+  </body>
+</html>
